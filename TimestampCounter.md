@@ -15,3 +15,54 @@ This wiki is to describe how the TimestampCounter works.
 So back to the original problem as long as a consumer is not more than 2 weeks behind processing events the counts for producing and consuming will eventually match up exactly.
 
 Requirements:  This does require that the metrics solution can handle millisecond granularity and can handle reporting data in the past.
+
+**Example**
+For this example we will use the default 1 min buckets.  We will use the following table as an illustration of what happens, the left column is the offset (offset from the minute in seconds:milliseconds) that is used when reporting data.
+
+While the TimestampCounter is gathering timestamps before reporting it receives the following timestamps:
+ * 03:15:01:1000
+ * 03:15:25:0000
+ * 03:15:36:2000
+
+All three timestamps are added to a counter under the 3:15 bucket (the seconds and milliseconds are truncated off).  Now lets say that the TimestampCounter reports metrics at 04:01:46:1000 (about 45 min after the timestamps), this time is used in an algorithm to calculate the offset and it comes up with 12:1234 (12 sec: 1234 milli).  When the metric is reported is sends a value of 3 with a timestamp of 03:15:12:1234 (timestamp of bucket with calculated offset)
+
+|Offset|03:15|03:16|03:17|03:18|
+|------|-----|-----|-----|-----|
+|12:1234| 3 | | | |
+
+One minute later the counter has received the following timestamps:
+ * 03:15:53:1000
+ * 03:16:32:0000
+ * 03:16:52:3021
+ * 03:17:21:2030
+
+This time the offset is calculated to be 12:1238 and the data reported will look like this:
+
+|Offset|03:15|03:16|03:17|03:18|
+|------|-----|-----|-----|-----|
+|12:1234| 3 |   |   |   |
+|12:1238| 1 | 2 | 1 |   |
+
+Notice that for the 03:15 bucket the previous metric was not overwritten because the reported timestamp was changed ever so slightly.
+
+Lets do one more round, now we get these timestamps:
+ * 03:15:26:1000
+ * 03:16:42:2000
+ * 03:18:00:1000
+ * 03:18:03:5555
+
+This time reporting the offset is calculated to be 12:1242
+
+|Offset|03:15|03:16|03:17|03:18|
+|------|-----|-----|-----|-----|
+|12:1234| 3 |   |   |   |
+|12:1238| 1 | 2 | 1 |   |
+|12:1242| 1 | 1 |   | 2 | 
+
+Now when I query the data and sum up over a minute (aligning on the minute) I will get this
+ * 03:15 - 5
+ * 03:16 - 3
+ * 03:17 - 1
+ * 03:19 - 2
+
+Going back to my original problem I could report one metric for the producer and one metric for the consumer and if both are using the TimestampCounter my totals for each minute will eventually be the same and I can verify that everything that went in came out.
