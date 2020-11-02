@@ -61,6 +61,11 @@ Let's do one more round, now we get these timestamps:
  * 03:18:03:555
 
 This time reporting the offset is calculated to be 44:542 and again report 3 data points:
+  * 03:15:44:545 - 1
+  * 03:16:44:545 - 1
+  * 03:18:44:545 - 2
+
+The data in the timeseries database will be:
 
 |Offset|03:15|03:16|03:17|03:18|
 |------|-----|-----|-----|-----|
